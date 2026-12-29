@@ -184,7 +184,7 @@ Sizing rules per layout live in [Window sizing and states](window-states.md#exte
 | `layout-master-count-decrease`                                                                 | Demote the last master window to the stack                  |
 | `layout-master-count-increase`                                                                 | Promote the first stack window to master                    |
 | `layout-scroll-down`                                                                           | Scroll the strip toward its end                             |
-| `layout-scroll-drag`                                                                           | Pan the strip while the bound button is held                |
+| `layout-scroll-drag`                                                                           | Pan the strip or switch workspaces by dragging              |
 | `layout-scroll-left`                                                                           | Scroll the strip toward its start                           |
 | `layout-scroll-right`                                                                          | Scroll the strip toward its end                             |
 | `layout-scroll-up`                                                                             | Scroll the strip toward its start                           |

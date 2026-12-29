@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # A modified middle-button bind pans the scrolling layout continuously and settles it through the same path as a
-# three-finger gesture, on the active workspace or on the overview row under the pointer. In overview, an unmodified
+# three-finger gesture, on the active workspace or on the overview row under the pointer. Along the workspace axis the
+# same bind switches workspaces, one output extent of travel per workspace. In overview, an unmodified
 # middle drag locks to the dominant axis: along the workspace axis it steps rows, across it it pans that row's strip.
 # A stationary middle click remains the close gesture; delaying close until release lets motion disambiguate the two
 # without swallowing ordinary middle clicks outside the overview. When right drag is enabled, only the initiating
@@ -86,6 +87,30 @@ for _ in $(seq 40); do
 done
 if ((after_x >= before_x)); then
   echo "layout-scroll-drag did not pan toward strip end: A x $before_x -> $after_x"
+  exit 1
+fi
+
+# Along the workspace axis the drag moves the workspaces one-to-one: a short slow drag springs back, and one past half
+# the output switches. The empty workspace has no strip, so a drag across the axis there must leave the button usable.
+pointer_hold "$OUTPUT_W" "$OUTPUT_H" move 640 600 mod logo press "$BTN_MIDDLE" move 640 570 move 640 420 \
+  -- release "$BTN_MIDDLE" mod none
+sleep 0.3 # real time: the release must carry no speed, so only the distance decides
+pointer_release
+"$UMBRIEL" settle > /dev/null
+if [[ $("$WORKSPACE") != 1 ]]; then
+  echo "a short layout-scroll-drag along the workspace axis switched to $("$WORKSPACE")"
+  exit 1
+fi
+pointer move 640 700 mod logo press "$BTN_MIDDLE" move 640 670 move 640 100 release "$BTN_MIDDLE" mod none
+"$UMBRIEL" settle > /dev/null
+if [[ $("$WORKSPACE") != 2 ]]; then
+  echo "layout-scroll-drag did not switch to the next workspace: $("$WORKSPACE")"
+  exit 1
+fi
+pointer move 640 100 mod logo press "$BTN_MIDDLE" move 700 100 move 700 670 release "$BTN_MIDDLE" mod none
+"$UMBRIEL" settle > /dev/null
+if [[ $("$WORKSPACE") != 1 ]]; then
+  echo "layout-scroll-drag did not switch back from an empty workspace: $("$WORKSPACE")"
   exit 1
 fi
 

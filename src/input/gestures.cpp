@@ -114,6 +114,7 @@ namespace umbriel {
   void Gestures::cancelForOutput(Output* output) {
     if (m_output == output
         && (m_state == State::Pending
+            || m_state == State::PointerPending
             || m_state == State::Scroll
             || m_state == State::Switch
             || m_state == State::OverviewSelect)) {
@@ -196,6 +197,7 @@ namespace umbriel {
       m_state = State::Idle;
       break;
     case State::Pending:
+    case State::PointerPending:
     case State::Idle:
       m_state = State::Idle;
       break;
@@ -247,12 +249,27 @@ namespace umbriel {
     m_scrollWorkspace->markArrange(false);
   }
 
+  bool Gestures::beginSwitch(WorkspaceGroup* group, double scale, bool pointer) {
+    if (!group->slideBegin(true, true, config().workspaces.skipEmpty)) {
+      return false;
+    }
+    m_hasPrev = group->slidePrevious() != nullptr;
+    m_hasNext = group->slideNext() != nullptr;
+    m_switchGroup = group;
+    m_switchTracker.reset();
+    m_switchStart = group->slideProgress();
+    m_switchScale = scale;
+    m_switchPointer = pointer;
+    m_state = State::Switch;
+    return true;
+  }
+
   void Gestures::updateSwitch(double travel, uint32_t timeMsec) {
     if (m_state != State::Switch || m_switchGroup == nullptr) {
       return;
     }
     // Natural: swiping toward the negative axis direction moves to the next workspace.
-    m_switchTracker.push(-travel * m_naturalScrollDirection, timeMsec);
+    m_switchTracker.push(-travel * m_switchScale, timeMsec);
     const double lo = m_hasPrev ? -1.0 : 0.0;
     const double hi = m_hasNext ? 1.0 : 0.0;
     const double position = GesturePhysics::rubberBand(
@@ -292,8 +309,14 @@ namespace umbriel {
       return true;
     }
     Output* output = m_server->outputFromWlr(m_server->preferredOutput());
-    WorkspaceGroup* group = output != nullptr ? output->workspaceGroup() : nullptr;
-    return beginPointerScroll(group != nullptr ? group->active() : nullptr);
+    if (output == nullptr || output->workspaceGroup() == nullptr) {
+      return false;
+    }
+    m_output = output;
+    m_accumX = 0;
+    m_accumY = 0;
+    m_state = State::PointerPending;
+    return true;
   }
 
   bool Gestures::beginPointerScroll(Workspace* workspace) {
@@ -314,14 +337,65 @@ namespace umbriel {
   }
 
   void Gestures::updatePointerScroll(double dx, double dy, uint32_t timeMsec) {
-    if (pointerScrollActive()) {
-      updateScroll(m_scrollVertical ? dy : dx, timeMsec);
+    if (!pointerScrollActive()) {
+      return;
     }
+    if (m_state == State::PointerPending) {
+      if (const Overview* overview = m_server->overview(); overview != nullptr && overview->active()) {
+        // The overview opened under the held button and shows the workspaces itself.
+        endPointerScroll(true, timeMsec);
+        return;
+      }
+      m_accumX += dx;
+      m_accumY += dy;
+      if (std::max(std::abs(m_accumX), std::abs(m_accumY)) < GesturePhysics::kAxisLock) {
+        return;
+      }
+      WorkspaceGroup* group = m_output->workspaceGroup();
+      m_workspaceAxis = group->workspaceAxis();
+      const bool horizontalAxis = m_workspaceAxis == WorkspaceAxis::Horizontal;
+      const bool horizontalTravel = std::abs(m_accumX) > std::abs(m_accumY);
+      bool started = false;
+      if (horizontalTravel == horizontalAxis) {
+        const wlr_box box = m_output->layoutBox();
+        const int extent = std::max(1, horizontalAxis ? box.width : box.height);
+        started = beginSwitch(group, kSwipeWorkspacePx / extent, true);
+      } else {
+        started = beginScroll(group->active(), 1.0, ScrollSource::Pointer);
+      }
+      if (!started) {
+        // Nothing moves on this axis: keep waiting, so the held button can still drag along the other one.
+        m_accumX = 0;
+        m_accumY = 0;
+        return;
+      }
+      // The travel that decided the axis moves the content too, which keeps it under the pointer.
+      dx = m_accumX;
+      dy = m_accumY;
+    }
+    if (m_state == State::Switch) {
+      // Another workspace change can settle the slide under the pointer.
+      if (!m_switchGroup->slideActive()) {
+        finishSwitch(true, timeMsec);
+        return;
+      }
+      updateSwitch(m_workspaceAxis == WorkspaceAxis::Horizontal ? dx : dy, timeMsec);
+      return;
+    }
+    updateScroll(m_scrollVertical ? dy : dx, timeMsec);
   }
 
   void Gestures::endPointerScroll(bool cancelled, uint32_t timeMsec) {
-    if (pointerScrollActive()) {
+    if (!pointerScrollActive()) {
+      return;
+    }
+    if (m_state == State::Scroll) {
       finishScroll(cancelled, timeMsec);
+    } else if (m_state == State::Switch) {
+      finishSwitch(cancelled, timeMsec);
+    } else {
+      m_output = nullptr;
+      m_state = State::Idle;
     }
   }
 
@@ -346,6 +420,7 @@ namespace umbriel {
       break;
     case State::Forward:
     case State::Pending:
+    case State::PointerPending:
     case State::Idle:
       m_state = State::Idle;
       break;
@@ -478,16 +553,10 @@ namespace umbriel {
       } else {
         // Travel along the workspace axis switches workspaces.
         WorkspaceGroup* group = out->workspaceGroup();
-        if (!group->slideBegin(true, true, config().workspaces.skipEmpty)) {
+        if (!beginSwitch(group, m_naturalScrollDirection, false)) {
           m_state = State::Idle;
           return;
         }
-        m_hasPrev = group->slidePrevious() != nullptr;
-        m_hasNext = group->slideNext() != nullptr;
-        m_switchGroup = group;
-        m_switchTracker.reset();
-        m_switchStart = group->slideProgress();
-        m_state = State::Switch;
         // The travel that decided the axis is this gesture's first reading, so the slide moves with the fingers from
         // the frame the lock happens instead of after it.
         updateSwitch(m_workspaceAxis == WorkspaceAxis::Horizontal ? event->dx : event->dy, event->time_msec);
@@ -540,6 +609,7 @@ namespace umbriel {
       updateOverview(travelAlong(m_overviewDirection, event->dx, event->dy), event->time_msec);
       return;
 
+    case State::PointerPending:
     case State::Idle:
       return;
     }
@@ -587,6 +657,7 @@ namespace umbriel {
       finishOverview(event->cancelled, event->time_msec);
       return;
 
+    case State::PointerPending:
     case State::Idle:
       return;
     }

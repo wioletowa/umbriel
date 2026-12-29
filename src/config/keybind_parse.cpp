@@ -514,7 +514,7 @@ namespace umbriel {
         {"layout-master-count-increase", "", "Promote the first stack window to master",
          KeybindAction::LayoutMasterCountIncrease},
         {"layout-scroll-down", "", "Scroll the strip toward its end", KeybindAction::LayoutScrollDown},
-        {"layout-scroll-drag", "", "Pan the strip while the bound button is held", KeybindAction::LayoutScrollDrag},
+        {"layout-scroll-drag", "", "Pan the strip or switch workspaces by dragging", KeybindAction::LayoutScrollDrag},
         {"layout-scroll-left", "", "Scroll the strip toward its start", KeybindAction::LayoutScrollLeft},
         {"layout-scroll-right", "", "Scroll the strip toward its end", KeybindAction::LayoutScrollRight},
         {"layout-scroll-up", "", "Scroll the strip toward its start", KeybindAction::LayoutScrollUp},

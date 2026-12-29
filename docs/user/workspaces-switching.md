@@ -43,6 +43,17 @@ Only that workspace moves. The monitor you are on keeps its own workspaces, and 
 - With `back_and_forth = true` under `[workspaces]`, switching to the workspace you are already on returns to the previous one.
 - `workspace-next` and `workspace-previous` step through the current monitor's list. With `cyclic_workspaces = true` on an [output](outputs.md#cyclic-workspaces), they wrap around.
 
+## Drag with the mouse
+
+Bind `layout-scroll-drag` to a mouse button to drag workspaces into view:
+
+```toml
+[keybinds]
+"Mod+MouseMiddle" = "layout-scroll-drag"
+```
+
+Hold the button and drag along the [workspace axis](workspaces-configuration.md#workspace-axis) to switch workspaces, or across it to pan a scrolling layout's strip. The direction you start in decides which one moves until you release the button.
+
 ## Moving windows
 
 `window-move-to-workspace` moves the focused window and follows it; `window-move-to-workspace-silent` moves it and stays. Both also work on a focused scratchpad window: they remove it from the scratchpad and restore its saved tiled or floating state on the destination workspace. See [Moving scratchpad windows](scratchpad.md#moving-scratchpad-windows).
