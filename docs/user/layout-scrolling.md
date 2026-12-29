@@ -55,6 +55,8 @@ When focus moves to a hidden column, Umbriel scrolls just far enough to reveal i
 
 With `title_bar_pan = true`, dragging a tiled window's title bar, Umbriel's or the one the application draws, pans the strip when the drag starts along the scrolling axis, and settles like a three-finger swipe on release. A drag that starts across the axis moves the window instead, as does Mod+left-drag in any direction.
 
+While the strip is dragged with `layout-scroll-drag` or a title bar, a pointer that reaches the edge of the output continues from the opposite edge, so one drag can cover a long strip.
+
 During an application drag-and-drop operation, holding the pointer near either edge of the scrolling axis reveals offscreen columns after a short delay. The strip moves faster as the pointer approaches the edge, and stops when the pointer moves away or the drag ends. A window revealed beneath a stationary pointer becomes the active drop target, so the file or other payload can be dropped without extra pointer motion. Dropping onto that window focuses it even when `follows_mouse` is `"off"`.
 
 Rearranging a tiled window by dragging it (Mod+left-click or its tab) pans the strip the same way, reaching columns beyond the current scroll extent. The trigger zone, delay, and speed are set in [Drag edge scroll](pointer-and-focus.md#drag-edge-scroll).

@@ -495,15 +495,42 @@ namespace umbriel {
       resetMode();
     }
     setActiveConstraint(nullptr);
+    wlr_box bounds{};
+    if (wlr_output* output = wlr_output_layout_output_at(m_server->outputLayout(), m_cursor->x, m_cursor->y)) {
+      wlr_output_layout_get_box(m_server->outputLayout(), output, &bounds);
+    }
     m_grab = ScrollDragGrab{
         .button = button,
         .lastX = m_cursor->x,
         .lastY = m_cursor->y,
+        .bounds = bounds,
     };
     m_grabButton = button;
     setCompositorCursor("grabbing");
     clearPointerFocus();
     return true;
+  }
+
+  void Cursor::wrapScrollDrag(ScrollDragGrab& grab, double dx, double dy) {
+    if (wlr_box_empty(&grab.bounds)) {
+      return;
+    }
+    // Only motion toward an edge wraps, and it lands one pixel inside the opposite edge, so it cannot bounce back.
+    const auto wrap = [](double value, double delta, int start, int size) {
+      const double last = start + size - 1;
+      if (delta < 0 && value <= start) {
+        return last - 1;
+      }
+      return delta > 0 && value >= last ? start + 1.0 : value;
+    };
+    const double x = wrap(m_cursor->x, dx, grab.bounds.x, grab.bounds.width);
+    const double y = wrap(m_cursor->y, dy, grab.bounds.y, grab.bounds.height);
+    if (x == m_cursor->x && y == m_cursor->y) {
+      return;
+    }
+    wlr_cursor_warp(m_cursor, nullptr, x, y);
+    grab.lastX = m_cursor->x;
+    grab.lastY = m_cursor->y;
   }
 
   bool Cursor::beginTitleBarScroll(const MoveGrab& grab, uint32_t timeMsec) {

@@ -89,6 +89,18 @@ if ((after_x >= before_x)); then
   exit 1
 fi
 
+# Reaching the output edge carries the pointer to the opposite one, so the drag goes on: from the left edge the pointer
+# lands at the right, and the move back to the middle is further travel toward the strip end instead of a way back.
+"$UMBRIEL" msg column-focus-first > /dev/null
+before_x=$(wait_for_a_visible x)
+pointer move 640 360 mod logo press "$BTN_MIDDLE" move 600 360 move 0 360 move 640 360 release "$BTN_MIDDLE" mod none
+"$UMBRIEL" settle > /dev/null
+after_x=$("$UMBRIEL" windows --json | jq -r '.[] | select(.title == "A") | .x')
+if ((after_x >= before_x)); then
+  echo "layout-scroll-drag stopped at the output edge: A x $before_x -> $after_x"
+  exit 1
+fi
+
 # A drag that settles on another column focuses it as a focus move would, so center_focused decides where it rests.
 sed -i '/^default_extent_fraction = 0.5$/a center_focused = "always"' "$UMBRIEL_CONFIG"
 "$UMBRIEL" msg config-reload > /dev/null

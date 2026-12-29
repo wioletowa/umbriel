@@ -118,6 +118,8 @@ namespace umbriel {
       uint32_t button = 0;
       double lastX = 0;
       double lastY = 0;
+      // Output the drag started on, whose edges the pointer wraps between.
+      wlr_box bounds{};
     };
     // A Mod+right-click, or a press on a maximized tile's edge, awaiting enough
     // pointer motion to become a resize. The real grab would drop the maximize
@@ -415,6 +417,8 @@ namespace umbriel {
     void beginDrag(MoveGrab& grab);
     // Pan a scrolling strip while `button` stays held: `workspace`'s, or the one under the pointer when it is null.
     bool beginScrollDrag(uint32_t button, Workspace* workspace = nullptr);
+    // Carries a scroll drag that reached an output edge over to the opposite one, so the edge does not end its travel.
+    void wrapScrollDrag(ScrollDragGrab& grab, double dx, double dy);
     // Turn a pending title bar move that crossed the drag threshold along the scrolling axis into a strip pan.
     bool beginTitleBarScroll(const MoveGrab& grab, uint32_t timeMsec);
     void showMoveHint(Output* output, const wlr_box& box);

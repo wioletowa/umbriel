@@ -1453,9 +1453,12 @@ namespace umbriel {
         m_server->gestures()->endPointerScroll(true, timeMsec);
         resetMode();
       } else {
-        m_server->gestures()->updatePointerScroll(m_cursor->x - grab->lastX, m_cursor->y - grab->lastY, timeMsec);
+        const double dx = m_cursor->x - grab->lastX;
+        const double dy = m_cursor->y - grab->lastY;
+        m_server->gestures()->updatePointerScroll(dx, dy, timeMsec);
         grab->lastX = m_cursor->x;
         grab->lastY = m_cursor->y;
+        wrapScrollDrag(*grab, dx, dy);
       }
       return;
     }
